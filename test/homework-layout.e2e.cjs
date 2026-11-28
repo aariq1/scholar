@@ -34,7 +34,7 @@ test('homework date and priority stay within their columns in every appearance',
       for (const [width, zoom] of [[1320, 1], [780, 1], [780, 2]]) {
         await app.evaluate(({ BrowserWindow }, [size, zoomFactor]) => {
           const window = BrowserWindow.getAllWindows()[0]
-          window.setSize(size, 650)
+          window.setContentSize(size, 650)
           window.webContents.setZoomFactor(zoomFactor)
         }, [width, zoom])
         await page.waitForFunction(size => Math.abs(innerWidth - size) <= 2, width / zoom)

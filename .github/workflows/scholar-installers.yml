@@ -1,0 +1,94 @@
+name: Scholar 1.2.0 installers
+
+on:
+  push:
+    branches: [codex/scholar-installers]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin
+            arch: arm64
+          - os: macos-15-intel
+            platform: darwin
+            arch: x64
+          - os: windows-2025
+            platform: win32
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run package -- ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Create, mount and test macOS disk image
+        if: matrix.platform == 'darwin'
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          mount="$(mktemp -d)"
+          installed="$(mktemp -d)"
+          trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
+          mkdir -p installers
+          package="dist/Scholar-darwin-$ARCH"
+          dmg="installers/Scholar-1.2.0-macOS-$ARCH.dmg"
+          ditto "$package/Scholar.app" "$stage/Scholar.app"
+          ditto "$package/licenses" "$stage/licenses"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -quiet -format UDZO -volname "Scholar 1.2.0" -srcfolder "$stage" "$dmg"
+          hdiutil verify "$dmg"
+          hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount" "$dmg"
+          diff -rq "$package/licenses" "$mount/licenses"
+          ditto "$mount/Scholar.app" "$installed/Scholar.app"
+          codesign --verify --deep --strict --verbose=2 "$installed/Scholar.app"
+          /usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$installed/Scholar.app/Contents/Info.plist"
+          lipo -archs "$installed/Scholar.app/Contents/MacOS/Scholar" | grep -Fx "$ARCH"
+          npm run test:package -- "$installed/Scholar.app/Contents/MacOS/Scholar"
+          shasum -a 256 "$dmg"
+      - name: Compile, install and test Windows installer
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $innoSetup = Join-Path $env:RUNNER_TEMP 'innosetup-6.6.1.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_6_1/innosetup-6.6.1.exe' -OutFile $innoSetup
+          if ((Get-FileHash $innoSetup).Hash.ToLowerInvariant() -ne 'd243ce440c02705530699554fb9612b9b2bd7a2a90629cdb7f41e66f5faeb91f') { throw 'Inno Setup checksum mismatch' }
+          $setup = Start-Process -FilePath $innoSetup -ArgumentList '/VERYSILENT','/ALLUSERS','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Inno Setup installation failed: $($setup.ExitCode)" }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler unavailable" }
+          & $iscc distribution/scholar.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed: $LASTEXITCODE" }
+          $installer = Get-Item installers/Scholar-1.2.0-Windows-x64-Setup.exe
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs/Scholar'
+          $entry = Start-Process -FilePath $installer.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($entry.ExitCode -ne 0) { throw "Installer failed: $($entry.ExitCode)" }
+          $original = Resolve-Path dist/Scholar-win32-x64
+          Get-ChildItem -File -Recurse $original | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($original.Path, $_.FullName)
+            $copy = Join-Path $installed $relative
+            if ((Get-FileHash $copy).Hash -cne (Get-FileHash $_.FullName).Hash) { throw "Installed file differs: $relative" }
+          }
+          npm run test:package -- (Join-Path $installed 'Scholar.exe')
+          if ($LASTEXITCODE -ne 0) { throw "Installed Scholar smoke test failed: $LASTEXITCODE" }
+          Get-FileHash $installer.FullName
+      - uses: actions/upload-artifact@v5
+        with:
+          name: scholar-${{ matrix.platform }}-${{ matrix.arch }}
+          path: installers/*
+          if-no-files-found: error
