@@ -1,0 +1,25 @@
+{
+  "name": "scholar",
+  "productName": "Scholar",
+  "scholarAppId": "org.scholarapp.scholar",
+  "version": "1.2.0",
+  "description": "A local study workspace for students",
+  "private": true,
+  "main": "src/main/index.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "test:e2e": "node --test --test-concurrency=1 test/*.e2e.cjs",
+    "test:package": "node test/packaged.smoke.cjs",
+    "package": "node scripts/package.cjs"
+  },
+  "engines": { "node": ">=24" },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "45.5.0",
+    "playwright-core": "1.65.1"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

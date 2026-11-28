@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+  <title>Scholar</title>
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="/ui/app.mjs"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <dialog id="editor" aria-labelledby="dialog-title"></dialog>
+  <dialog id="preview" aria-labelledby="pdf-title"></dialog>
+  <div id="tooltip" popover="manual" aria-hidden="true"></div>
+  <div id="notice" class="toast" role="status" hidden></div>
+</body>
+</html>
