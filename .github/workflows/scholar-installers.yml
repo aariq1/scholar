@@ -57,7 +57,9 @@ jobs:
           ditto "$mount/Scholar.app" "$installed/Scholar.app"
           codesign --verify --deep --strict --verbose=2 "$installed/Scholar.app"
           /usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$installed/Scholar.app/Contents/Info.plist"
-          lipo -archs "$installed/Scholar.app/Contents/MacOS/Scholar" | grep -Fx "$ARCH"
+          native_arch="$ARCH"
+          if [[ "$ARCH" == x64 ]]; then native_arch=x86_64; fi
+          lipo -archs "$installed/Scholar.app/Contents/MacOS/Scholar" | grep -Fx "$native_arch"
           npm run test:package -- "$installed/Scholar.app/Contents/MacOS/Scholar"
           shasum -a 256 "$dmg"
       - name: Compile, install and test Windows installer
