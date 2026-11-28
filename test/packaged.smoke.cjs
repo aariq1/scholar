@@ -35,7 +35,7 @@ async function smoke() {
     assert.equal(actual.name, name)
     assert.equal(actual.version, version)
     assert.equal(actual.title, name)
-    assert.equal(actual.profile, await fs.realpath(profile))
+    assert.equal(await fs.realpath(actual.profile), await fs.realpath(profile))
     assert.equal(actual.prefs.contextIsolation, true)
     assert.equal(actual.prefs.sandbox, true)
     assert.deepEqual(actual.icon, { width: 1024, height: 1024 })
