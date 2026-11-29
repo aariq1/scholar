@@ -55,15 +55,15 @@ async function includeReleaseLicences(root, pdf, directory, platform, name) {
   ]
 
   for (const [file, hash] of Object.entries(fontHashes)) {
-    checkHash(extractFile(archive, `vendor/pdfjs/standard_fonts/${file}`), hash, file)
+    checkHash(extractFile(archive, path.join('vendor', 'pdfjs', 'standard_fonts', file)), hash, file)
   }
   for (const bundled of ['Electron-LICENSE', 'Electron-LICENSES.chromium.html']) {
-    assert.ok(extractFile(archive, `licenses/${bundled}`).length, `Missing ${bundled} in app archive`)
+    assert.ok(extractFile(archive, path.join('licenses', bundled)).length, `Missing ${bundled} in app archive`)
   }
   for (const [source, file, archivePath] of files) {
     const contents = await fs.readFile(source)
     assert.ok(contents.length, `Empty licence or source file: ${source}`)
-    if (archivePath) assert.ok(extractFile(archive, archivePath).equals(contents), `Mismatched notice: ${archivePath}`)
+    if (archivePath) assert.ok(extractFile(archive, path.normalize(archivePath)).equals(contents), `Mismatched notice: ${archivePath}`)
     if (sourceHashes[file]) checkHash(contents, sourceHashes[file], file)
     const target = path.join(licences, file)
     await fs.mkdir(path.dirname(target), { recursive: true })
