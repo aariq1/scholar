@@ -113,7 +113,7 @@ function installHandlers() {
     })
   }
   handle('workspace:load', () => ({
-    state: store.snapshot(), notice: store.notice, platform: process.platform
+    state: store.snapshot(), notice: store.notice, platform: process.platform, version: manifest.version
   }))
   handle('workspace:reset', () => {
     const directory = app.getPath('userData')

@@ -2,7 +2,7 @@
   "name": "scholar",
   "productName": "Scholar",
   "scholarAppId": "org.scholarapp.scholar",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A local study workspace for students",
   "private": true,
   "main": "src/main/index.cjs",

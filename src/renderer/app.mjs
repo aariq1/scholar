@@ -109,7 +109,7 @@ function render({ scroll = true, focus = false } = {}) {
     tab: () => tabPage(tabById(route.id)),
     folder: () => folderPage(state, folder, tab, currentFolderPage),
     resources: () => resourcesPage(state),
-    settings: () => settingsPage(state, activeAppearance()),
+    settings: () => settingsPage(state, activeAppearance(), environment.version),
     todos: () => todosPage(state)
   }[route.name]()
   app.innerHTML = `<div class="desktop-titlebar" aria-hidden="true"></div><div class="layout">${sidebar(state, route, filters.status, homeworkExpanded)}

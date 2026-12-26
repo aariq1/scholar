@@ -136,8 +136,8 @@ export function dashboard(state) {
           button('Add subject', 'add-folder', { id: subjects.id, icon: 'plus', className: 'secondary' })),
       button('All subjects', 'navigate', { target: 'tab', id: 'subjects', icon: 'right', className: 'text-button icon-last' })) : '',
     sections.upcoming ? section('Upcoming Deadlines',
-      buckets.nextSevenDays.length ? homeworkRows(buckets.nextSevenDays, state, { compact: true }) :
-        empty('calendar', 'No upcoming deadlines', 'Homework due in the next 7 days appears here.')) : '',
+      buckets.future.length ? homeworkRows(buckets.future, state, { compact: true }) :
+        empty('calendar', 'No upcoming deadlines', 'Homework due appears here.')) : '',
     sections.today ? section('Today’s Homework',
       (buckets.today.length ? homeworkRows(buckets.today, state, { compact: true }) :
         empty('status-check', 'Nothing due today', 'Homework due today appears here until you complete it.')) +
@@ -302,7 +302,7 @@ function themeCard(theme, active) {
   </button>`
 }
 
-export function settingsPage(state, appearance = state.appearance) {
+export function settingsPage(state, appearance, version) {
   return `${pageHeader('Settings', 'Personalise your Scholar workspace.')}
     <div class="settings-stack">
     <section class="settings-section"><h2>Personalisation</h2>
@@ -339,5 +339,5 @@ export function settingsPage(state, appearance = state.appearance) {
       <div class="setting-row"><div>Test initial setup<small>Clear local Scholar data and reopen onboarding.</small></div>
       ${button('Reset App to Initial Setup', 'workspace-reset', { className: 'danger', icon: 'warning' })}</div></section>
     <section id="about" class="settings-section"><h2>About</h2><div class="about-row"><img src="/assets/scholar.png" alt="">
-      <strong>Scholar - Version 1.2.0</strong></div></section></div>`
+      <strong>Scholar - Version ${escape(version)}</strong></div></section></div>`
 }

@@ -4,6 +4,7 @@ const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
 const { _electron: electron } = require('playwright-core')
+const { localDate } = require('../src/shared/dates.mjs')
 
 function pdf() {
   const objects = [
@@ -122,7 +123,7 @@ test('Scholar V2 runs through onboarding, homework, files, appearance and restar
   await page.getByRole('heading', { name: 'Physics', exact: true }).waitFor()
   assert.equal(await page.locator('.page-item-icon svg path').getAttribute('d'), filledFolderPath)
   await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: /^Home$/i }).click()
-  await page.getByText('Homework due in the next 7 days appears here.', { exact: true }).waitFor()
+  await page.getByText('Homework due appears here.', { exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Today’s Homework' }).waitFor()
   assert.equal(await page.locator('.nav-child [aria-expanded], .nav-folder-shortcuts').count(), 0)
   const homeworkNav = page.getByRole('navigation', { name: 'Workspace' })
@@ -153,6 +154,9 @@ test('Scholar V2 runs through onboarding, homework, files, appearance and restar
   await page.getByLabel('Subject', { exact: true }).selectOption({ label: 'Physics' })
   await page.getByLabel('Priority').selectOption('high')
   await page.getByLabel('Description').fill('Include the uncertainty calculation.')
+  const futureDate = new Date()
+  futureDate.setDate(futureDate.getDate() + 21)
+  await page.getByLabel('Due date', { exact: true }).fill(localDate(futureDate))
   await page.getByRole('button', { name: 'Add Homework' }).click()
   const upcomingDeadlines = page.locator('.dashboard-main .section').filter({
     has: page.getByRole('heading', { name: 'Upcoming Deadlines', exact: true })
@@ -293,7 +297,7 @@ test('Scholar V2 runs through onboarding, homework, files, appearance and restar
   assert.equal(await appearance.getByRole('radio').count(), 3)
   assert.equal(await page.getByRole('slider').count(), 0)
   assert.equal(await page.getByText('Glass intensity', { exact: true }).count(), 0)
-  assert.equal(await page.locator('#about .about-row').innerText(), 'Scholar - Version 1.2.0')
+  assert.equal(await page.locator('#about .about-row').innerText(), 'Scholar - Version 1.2.1')
   await current.evaluate(({ dialog }, target) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: target })
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] })
@@ -606,4 +610,54 @@ test('the original six palettes work in both modes and persist before first pain
   assert.equal(await page.locator('#app').textContent(), '')
   assert.equal(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor),
     rgb(themes.find(theme => theme.id === 'green').dark.canvas))
+})
+
+test('Home shows every future deadline and the same empty state in every theme', { timeout: 60000 }, async t => {
+  const { initialState, update } = require('../src/core/model.cjs')
+  const { themes, appearanceModes } = require('../src/shared/themes.mjs')
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'scholar-e2e-deadlines-'))
+  let running
+  t.after(async () => {
+    await running?.close()
+    await fs.rm(profile, { recursive: true, force: true })
+  })
+
+  const state = initialState()
+  update(state, 'onboard', { name: 'Sam' })
+  const futureDate = new Date()
+  futureDate.setDate(futureDate.getDate() + 45)
+  update(state, 'homework.save', { title: 'Research project', due: localDate(futureDate), completed: true })
+  await fs.writeFile(path.join(profile, 'workspace.json'), JSON.stringify(state))
+  running = await electron.launch({
+    executablePath: require('electron'), args: ['.'],
+    env: { ...process.env, SCHOLAR_TEMP_PROFILE: profile }, cwd: path.resolve(__dirname, '..')
+  })
+
+  const page = await running.firstWindow()
+  page.setDefaultTimeout(5000)
+  const section = page.locator('.dashboard-main .section').filter({
+    has: page.getByRole('heading', { name: 'Upcoming Deadlines', exact: true })
+  })
+  const emptyMessage = section.getByText('Homework due appears here.', { exact: true })
+  const futureHomework = section.getByRole('button', { name: 'Research project', exact: true })
+  const modes = appearanceModes.filter(mode => mode !== 'system')
+
+  for (const { id } of themes) {
+    for (const mode of modes) {
+      const appearance = { theme: id, mode }
+      await page.evaluate(appearance => window.scholar.change('appearance', appearance), appearance)
+      await page.reload()
+      await page.waitForFunction(({ theme, mode }) =>
+        document.documentElement.dataset.theme === theme &&
+        document.documentElement.dataset.scheme === mode, appearance)
+      await emptyMessage.waitFor()
+
+      await page.evaluate(id => window.scholar.change('homework.toggle', { id }), state.homework[0].id)
+      await page.reload()
+      await futureHomework.waitFor()
+      await section.getByRole('button', { name: 'Complete Research project', exact: true }).click()
+      await emptyMessage.waitFor()
+      t.diagnostic(id + ' ' + mode)
+    }
+  }
 })

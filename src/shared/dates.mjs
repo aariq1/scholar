@@ -20,7 +20,7 @@ export function homeworkBuckets(homework, now = new Date()) {
     overdue: scheduled.filter(item => item.due < today),
     today: scheduled.filter(item => item.due === today),
     upcoming: scheduled.filter(item => item.due > today && item.due <= cutoff),
-    nextSevenDays: scheduled.filter(item => item.due >= today && item.due < cutoff),
+    future: scheduled.filter(item => item.due > today),
     pending, completed: homework.filter(item => item.completedAt)
   }
 }
